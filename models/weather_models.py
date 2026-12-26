@@ -294,11 +294,15 @@ class WeatherModels:
     
     def load_models(self, directory='models/saved'):
         """Load trained models from disk"""
+        loaded_count = 0
         for model_name in self.models.keys():
             filepath = os.path.join(directory, f'{model_name}.pkl')
             if os.path.exists(filepath):
                 with open(filepath, 'rb') as f:
                     self.models[model_name] = pickle.load(f)
-        
-        self.is_trained = True
-        print(f"✅ Models loaded from {directory}")
+                loaded_count += 1
+
+        self.is_trained = self.models.get('rain_prediction') is not None
+        if loaded_count > 0:
+            print(f"Loaded {loaded_count} models from {directory}")
+        return loaded_count > 0

@@ -86,7 +86,7 @@ def create_correlation_heatmap(df):
         text=corr_matrix.values.round(2),
         texttemplate='%{text}',
         textfont={"size": 12},
-        colorbar=dict(title="Correlation", titleside="right")
+        colorbar=dict(title=dict(text="Correlation", side="right"))
     ))
     
     fig.update_layout(

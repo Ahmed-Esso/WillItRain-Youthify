@@ -75,23 +75,40 @@ def load_from_csv(filepath='data/weather_data.csv'):
     return df
 
 
+def _get_snowflake_setting(key):
+    """Read Snowflake credential from environment or Streamlit secrets safely."""
+    val = os.getenv(key)
+    if val:
+        return val
+    try:
+        import streamlit as st
+        return st.secrets.get(key)
+    except Exception:
+        return None
+
+
 def load_from_snowflake():
-    """Load weather data from Snowflake database"""
+    """Load weather data from Snowflake database with automatic demo fallback."""
     try:
         import snowflake.connector
-        import os
         from dotenv import load_dotenv
-        
+
         load_dotenv()
-        
+
+        user = _get_snowflake_setting('SNOWFLAKE_USER')
+        password = _get_snowflake_setting('SNOWFLAKE_PASSWORD')
+        account = _get_snowflake_setting('SNOWFLAKE_ACCOUNT')
+        if not (user and password and account):
+            return generate_demo_data()
+
         conn = snowflake.connector.connect(
-            user=os.getenv('SNOWFLAKE_USER'),
-            password=os.getenv('SNOWFLAKE_PASSWORD'),
-            account=os.getenv('SNOWFLAKE_ACCOUNT'),
-            warehouse=os.getenv('SNOWFLAKE_WAREHOUSE'),
-            database=os.getenv('SNOWFLAKE_DATABASE'),
-            schema=os.getenv('SNOWFLAKE_SCHEMA'),
-            role=os.getenv('SNOWFLAKE_ROLE')
+            user=user,
+            password=password,
+            account=account,
+            warehouse=_get_snowflake_setting('SNOWFLAKE_WAREHOUSE') or 'NASA_WH',
+            database=_get_snowflake_setting('SNOWFLAKE_DATABASE') or 'NASA_DB',
+            schema=_get_snowflake_setting('SNOWFLAKE_SCHEMA') or 'PUBLIC',
+            role=_get_snowflake_setting('SNOWFLAKE_ROLE') or 'ACCOUNTADMIN'
         )
         
         query = """
@@ -172,9 +189,10 @@ def prepare_features(df):
         df_features['HUMIDITY'] == 0, 1, df_features['HUMIDITY']
     )
     
-    # Clean infinite values
+    # Clean infinite values (numeric columns only for pandas 2/3 compatibility)
     df_features = df_features.replace([np.inf, -np.inf], np.nan)
-    df_features = df_features.fillna(df_features.mean())
+    numeric_cols = df_features.select_dtypes(include=[np.number]).columns
+    df_features[numeric_cols] = df_features[numeric_cols].fillna(df_features[numeric_cols].mean())
     
     return df_features
 
